@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Email Descartável</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial; max-width: 800px; margin: 50px auto; padding: 20px; }
+        .email-box { background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 10px 0; }
+        .message { background: white; padding: 10px; margin: 5px 0; border-left: 3px solid #007bff; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>📧 Email Descartável</h1>
+    
+    <div>
+        <button onclick="generateEmail()">Gerar Novo Email</button>
+        <div id="currentEmail"></div>
+    </div>
+
+    <div id="messages"></div>
+
+    <script>
+        let currentEmailId = null;
+
+        async function generateEmail() {
+            const response = await fetch('http://localhost:5000/api/email/generate', { 
+                method: 'POST'
+            });
+            const data = await response.json();
+            currentEmailId = data.id;
+            
+            document.getElementById('currentEmail').innerHTML = `
+                <div class="email-box">
+                    <h3>Seu Email Temporário:</h3>
+                    <p><strong>${data.email}</strong></p>
+                    <p>Expira em: ${new Date(data.expires_at).toLocaleString()}</p>
+                    <button onclick="checkMessages()">Verificar Mensagens</button>
+                    <button onclick="deleteEmail()">Deletar Email</button>
+                </div>
+            `;
+        }
+
+        async function checkMessages() {
+            if (!currentEmailId) return;
+            
+            const response = await fetch(`http://localhost:5000/api/email/${currentEmailId}/messages`);
+            const data = await response.json();
+            
+            let html = `<h3>Mensagens (${data.count}):</h3>`;
+            data.messages.forEach(msg => {
+                html += `
+                    <div class="message">
+                        <strong>De:</strong> ${msg.from}<br>
+                        <strong>Assunto:</strong> ${msg.subject}<br>
+                        <strong>Recebido:</strong> ${new Date(msg.received_at).toLocaleString()}<br>
+                        <p>${msg.body}</p>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('messages').innerHTML = html;
+        }
+
+        async function deleteEmail() {
+            if (!currentEmailId) return;
+            
+            await fetch(`http://localhost:5000/api/email/${currentEmailId}`, { 
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            document.getElementById('currentEmail').innerHTML = '';
+            document.getElementById('messages').innerHTML = '';
+            currentEmailId = null;
+        }
+
+        setInterval(() => {
+            if (currentEmailId) checkMessages();
+        }, 5000);
+    </script>
+</body>
+</html>
